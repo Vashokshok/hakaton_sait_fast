@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Geo Anomaly Detector - Мониторинг Земной Поверхности</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+            min-height: 90vh;
+        }
+
+        header {
+            background: linear-gradient(135deg, #1a2980 0%, #26d0ce 100%);
+            color: white;
+            padding: 25px 40px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .logo i {
+            font-size: 2.5rem;
+        }
+
+        .logo h1 {
+            font-size: 1.8rem;
+            font-weight: 700;
+        }
+
+        .logo span {
+            font-size: 1rem;
+            opacity: 0.9;
+            font-weight: 300;
+        }
+
+        .status-indicator {
+            background: rgba(255,255,255,0.2);
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .status-dot {
+            width: 12px;
+            height: 12px;
+            background: #4CAF50;
+            border-radius: 50%;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .main-content {
+            display: flex;
+            height: calc(90vh - 100px);
+        }
+
+        .sidebar {
+            width: 350px;
+            background: #f8f9fa;
+            border-right: 1px solid #e0e0e0;
+            padding: 25px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 25px;
+        }
+
+        .control-panel {
+            background: white;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+        }
+
+        .control-panel h3 {
+            margin-bottom: 15px;
+            color: #2c3e50;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-size: 1.1rem;
+        }
+
+        .control-panel h3 i {
+            color: #3498db;
+        }
+
+        .filter-group {
+            margin-bottom: 20px;
+        }
+
+        .filter-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #555;
+            font-weight: 500;
+        }
+
+        select, input[type="range"] {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 0.9rem;
+            background: white;
+        }
+
+        .confidence-display {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 5px;
+            font-size: 0.9rem;
+            color: #666;
+        }
+
+        .btn {
+            background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            width: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(52, 152, 219, 0.3);
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #95a5a6 0%, #7f8c8d 100%);
+        }
+
+        .btn-success {
+            background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+        }
+
+        .btn-danger {
+            background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+        }
+
+        .anomaly-list {
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+
+        .anomaly-card {
+            background: white;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border-left: 5px solid #3498db;
+            box-shadow: 0 3px 10px rgba(0,0,0,0.08);
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .anomaly-card:hover {
+            transform: translateX(5px);
+        }
+
+        .anomaly-card.fire {
+            border-left-color: #e74c3c;
+        }
+
+        .anomaly-card.deforestation {
+            border-left-color: #8b4513;
+        }
+
+        .anomaly-card.dump {
+            border-left-color: #7f8c8d;
+        }
+
+        .anomaly-card.construction {
+            border-left-color: #f39c12;
+        }
+
+        .anomaly-card.flood {
+            border-left-color: #3498db;
+        }
+
+        .anomaly-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .anomaly-type {
+            font-weight: 700;
+            font-size: 0.9rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+            color: white;
+        }
+
+        .anomaly-type.fire { background: #e74c3c; }
+        .anomaly-type.deforestation { background: #8b4513; }
+        .anomaly-type.dump { background: #7f8c8d; }
+        .anomaly-type.construction { background: #f39c12; }
+        .anomaly-type.flood { background: #3498db; }
+
+        .anomaly-confidence {
+            font-weight: 600;
+            color: #2c3e50;
+        }
+
+        .anomaly-coords {
+            font-size: 0.85rem;
+            color: #666;
+            margin: 5px 0;
+        }
+
+        .anomaly-description {
+            font-size: 0.9rem;
+            color: #333;
+            margin-top: 8px;
+            line-height: 1.4;
+        }
+
+        .map-container {
+            flex-grow: 1;
+            position: relative;
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+
+        .map-overlay {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            background: rgba(255,255,255,0.95);
+            padding: 15px;
+            border-radius: 10px;
+            box-shadow: 0 5px 25px rgba(0,0,0,0.15);
+            width: 300px;
+        }
+
+        .stats-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: rgba(44, 62, 80, 0.95);
+            color: white;
+            padding: 20px;
+            border-radius: 10px;
+            width: 300px;
+        }
+
+        .stats-panel h4 {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 10px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .legend {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: rgba(255,255,255,0.95);
+            padding: 15px;
+            border-radius: 10px;
+            width: 200px;
+        }
+
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .legend-color {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            margin-right: 10px;
+        }
+
+        .legend-color.fire { background: #e74c3c; }
+        .legend-color.deforestation { background: #8b4513; }
+        .legend-color.dump { background: #7f8c8d; }
+        .legend-color.construction { background: #f39c12; }
+        .legend-color.flood { background: #3498db; }
+
+        .notification {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: #2ecc71;
+            color: white;
+            padding: 15px 25px;
+            border-radius: 10px;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.2);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            z-index: 2000;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s;
+        }
+
+        .notification.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .notification.error {
+            background: #e74c3c;
+        }
+
+        @media (max-width: 1024px) {
+            .main-content {
+                flex-direction: column;
+            }
+            .sidebar {
+                width: 100%;
+                height: 300px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <div class="logo">
+                <i class="fas fa-satellite"></i>
+                <div>
+                    <h1>Geo Anomaly Detector</h1>
+                    <span>Автоматический мониторинг земной поверхности</span>
+                </div>
+            </div>
+            <div class="status-indicator">
+                <div class="status-dot"></div>
+                <span>Система активна</span>
+            </div>
+        </header>
+
+        <div class="main-content">
+            <div class="sidebar">
+                <div class="control-panel">
+                    <h3><i class="fas fa-sliders-h"></i> Панель управления</h3>
+                    
+                    <div class="filter-group">
+                        <label><i class="fas fa-filter"></i> Тип аномалии</label>
+                        <select id="anomalyType">
+                            <option value="">Все типы</option>
+                            <option value="fire">🔥 Пожары</option>
+                            <option value="deforestation">🌳 Вырубки леса</option>
+                            <option value="dump">🗑️ Свалки</option>
+                            <option value="construction">🏗️ Строительство</option>
+                            <option value="flood">🌊 Затопления</option>
+                        </select>
+                    </div>
+
+                    <div class="filter-group">
+                        <label><i class="fas fa-chart-line"></i> Минимальная уверенность</label>
+                        <input type="range" id="confidence" min="0" max="100" value="50">
+                        <div class="confidence-display">
+                            <span>0%</span>
+                            <span id="confidenceValue">50%</span>
+                            <span>100%</span>
+                        </div>
+                    </div>
+
+                    <div class="filter-group">
+                        <button class="btn" onclick="loadAnomalies()">
+                            <i class="fas fa-sync-alt"></i> Обновить данные
+                        </button>
+                    </div>
+
+                    <div class="filter-group">
+                        <button class="btn btn-success" onclick="runRealTimeTest()">
+                            <i class="fas fa-play"></i> Тестовый анализ
+                        </button>
+                    </div>
+
+                    <div class="filter-group">
+                        <button class="btn btn-secondary" onclick="showUploadModal()">
+                            <i class="fas fa-cloud-upload-alt"></i> Загрузить снимок
+                        </button>
+                    </div>
+                </div>
+
+                <div class="anomaly-list" id="anomalyList">
+                    <!-- Список аномалий будет здесь -->
+                </div>
+            </div>
+
+            <div class="map-container">
+                <div id="map"></div>
+                
+                <div class="legend">
+                    <h4><i class="fas fa-map-signs"></i> Легенда</h4>
+                    <div class="legend-item">
+                        <div class="legend-color fire"></div>
+                        <span>Пожары</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color deforestation"></div>
+                        <span>Вырубки</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color dump"></div>
+                        <span>Свалки</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color construction"></div>
+                        <span>Строительство</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color flood"></div>
+                        <span>Затопления</span>
+                    </div>
+                </div>
+
+                <div class="stats-panel">
+                    <h4><i class="fas fa-chart-bar"></i> Статистика</h4>
+                    <div class="stat-item">
+                        <span>Всего аномалий:</span>
+                        <strong id="totalAnomalies">0</strong>
+                    </div>
+                    <div class="stat-item">
+                        <span>Обнаружено сегодня:</span>
+                        <strong id="todayAnomalies">0</strong>
+                    </div>
+                    <div class="stat-item">
+                        <span>Средняя уверенность:</span>
+                        <strong id="avgConfidence">0%</strong>
+                    </div>
+                    <div class="stat-item">
+                        <span>Система:</span>
+                        <strong id="systemStatus">Активна</strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Уведомление -->
+    <div class="notification" id="notification">
+        <i class="fas fa-check-circle"></i>
+        <div class="notification-content">Операция выполнена успешно</div>
+    </div>
+
+    <!-- Модальное окно загрузки -->
+    <div id="uploadModal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 3000; justify-content: center; align-items: center;">
+        <div style="background: white; padding: 30px; border-radius: 15px; width: 500px; max-width: 90%;">
+            <h3 style="margin-bottom: 20px; display: flex; align-items: center; gap: 10px;">
+                <i class="fas fa-cloud-upload-alt"></i> Загрузка спутникового снимка
+            </h3>
+            <input type="file" id="imageUpload" accept="image/*" style="margin-bottom: 20px; width: 100%; padding: 10px; border: 2px dashed #3498db; border-radius: 8px;">
+            <div style="display: flex; gap: 10px; justify-content: flex-end;">
+                <button onclick="hideUploadModal()" style="padding: 10px 20px; background: #95a5a6; color: white; border: none; border-radius: 8px; cursor: pointer;">Отмена</button>
+                <button onclick="uploadImage()" style="padding: 10px 20px; background: #3498db; color: white; border: none; border-radius: 8px; cursor: pointer;">Загрузить</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="map.js"></script>
+</body>
+</html>
